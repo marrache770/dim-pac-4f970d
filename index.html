@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dimension. PAC">
+<meta name="theme-color" content="#0f3b4c">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<title>Dimensionnement pompe à chaleur</title>
+<style>
+  :root { --fond:#f4f7f8; --carte:#fff; --encre:#17252b; --gris:#5f6f76; --bord:#d4dee2; --pale:#e8f2f4; --pp:#0f3b4c; --ok:#1d7a46; --warn:#b86e00; --ko:#c0392b; }
+  * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--fond); color:var(--encre); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--pp); color:#fff; padding:calc(env(safe-area-inset-top) + 14px) 16px 14px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.8; }
+  main { max-width:620px; margin:0 auto; padding:12px 12px 48px; }
+  .card { background:var(--carte); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  h2 { font-size:15px; margin:0 0 8px; color:var(--pp); }
+  label { display:block; font-size:13px; color:var(--gris); margin:12px 0 5px; }
+  label:first-of-type { margin-top:0; }
+  input, select { width:100%; font-size:17px; padding:11px 12px; border:1.5px solid var(--bord); border-radius:10px; background:#fff; color:var(--encre); }
+  input:focus, select:focus { outline:2px solid var(--pp); outline-offset:1px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row label { margin-top:12px; }
+  .hint { font-size:12px; color:var(--gris); margin-top:4px; }
+  .res { background:var(--pp); color:#fff; }
+  .res h2 { color:#fff; opacity:.85; }
+  .big { font-size:clamp(34px,10vw,48px); font-weight:800; line-height:1.1; }
+  .big small { font-size:18px; font-weight:600; opacity:.85; }
+  .sub { font-size:14px; opacity:.9; margin-top:4px; }
+  .lines { margin-top:12px; border-top:1px solid rgba(255,255,255,.2); padding-top:10px; font-size:14px; }
+  .lines div { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
+  .lines b { white-space:nowrap; }
+  .badge { display:inline-block; padding:6px 10px; border-radius:8px; font-weight:700; font-size:14px; margin-top:8px; }
+  .b-ok { background:#e3f4ea; color:var(--ok); } .b-warn { background:#fff1dc; color:var(--warn); } .b-ko { background:#fde7e4; color:var(--ko); }
+  ul { margin:6px 0 0; padding-left:18px; font-size:14px; }
+  li { margin:3px 0; }
+  .note { font-size:12px; color:var(--gris); line-height:1.45; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dimensionnement pompe à chaleur</h1>
+  <p>Calcul des déperditions et de la puissance PAC à la température de base</p>
+</header>
+<main>
+  <div class="card">
+    <h2>Le logement</h2>
+    <label for="dep">Département</label>
+    <select id="dep"></select>
+    <div class="row">
+      <div><label for="alt">Altitude (m)</label><input id="alt" type="number" inputmode="numeric" min="0" max="2000" value="100"></div>
+      <div><label for="tb">Température de base (°C)</label><input id="tb" type="number" inputmode="decimal" step="1"></div>
+    </div>
+    <div class="hint" id="tbHint"></div>
+    <div class="row">
+      <div><label for="surf">Surface chauffée (m²)</label><input id="surf" type="number" inputmode="decimal" min="10" placeholder="100"></div>
+      <div><label for="hsp">Hauteur sous plafond (m)</label><input id="hsp" type="number" inputmode="decimal" step="0.1" value="2.5"></div>
+    </div>
+    <label for="iso">Construction / isolation</label>
+    <select id="iso"></select>
+    <label for="tint">Température intérieure voulue (°C)</label>
+    <input id="tint" type="number" inputmode="decimal" value="19">
+  </div>
+
+  <div class="card">
+    <h2>Le chauffage</h2>
+    <label for="emet">Émetteurs</label>
+    <select id="emet">
+      <option value="35">Plancher chauffant (eau ~35 °C)</option>
+      <option value="45">Radiateurs basse température (eau ~45 °C)</option>
+      <option value="55" selected>Radiateurs acier / alu (eau ~55 °C)</option>
+      <option value="65">Radiateurs fonte (eau ~65 °C)</option>
+    </select>
+  </div>
+
+  <div class="card res" id="res"></div>
+
+  <div class="card">
+    <h2>Vérifier un modèle</h2>
+    <label for="mod">Puissance du modèle à la T° de base et au régime d'eau (kW)</label>
+    <input id="mod" type="number" inputmode="decimal" step="0.1" placeholder="lue dans la fiche fabricant">
+    <div class="hint">C'est la puissance à <span id="modCond"></span>, pas la puissance nominale de la plaque.</div>
+    <div id="modRes"></div>
+  </div>
+
+  <div class="card note">
+    Méthode : déperditions = G × volume chauffé × (T° intérieure − T° de base). T° de base par département et correction d'altitude selon la norme NF P 52-612. Coefficient G selon l'époque et l'isolation du logement. PAC conseillée entre 80 % et 120 % des déperditions, l'appoint électrique couvrant le complément les jours les plus froids.
+    Étude indicative : une étude thermique pièce par pièce reste la référence pour les cas particuliers (grands volumes, véranda, pièces très vitrées).
+  </div>
+</main>
+
+<script>
+{
+const DEPTS = [
+ ['01','Ain',-10],['02','Aisne',-7],['03','Allier',-8],['04','Alpes-de-Haute-Provence',-8],['05','Hautes-Alpes',-10],['06','Alpes-Maritimes',-5],['07','Ardèche',-6],['08','Ardennes',-10],['09','Ariège',-5],['10','Aube',-10],
+ ['11','Aude',-5],['12','Aveyron',-8],['13','Bouches-du-Rhône',-5],['14','Calvados',-4],['15','Cantal',-8],['16','Charente',-5],['17','Charente-Maritime',-5],['18','Cher',-7],['19','Corrèze',-8],['2A','Corse-du-Sud',-2],
+ ['2B','Haute-Corse',-2],['21',"Côte-d'Or",-10],['22',"Côtes-d'Armor",-4],['23','Creuse',-8],['24','Dordogne',-5],['25','Doubs',-12],['26','Drôme',-6],['27','Eure',-7],['28','Eure-et-Loir',-7],['29','Finistère',-4],
+ ['30','Gard',-5],['31','Haute-Garonne',-5],['32','Gers',-5],['33','Gironde',-5],['34','Hérault',-5],['35','Ille-et-Vilaine',-4],['36','Indre',-7],['37','Indre-et-Loire',-7],['38','Isère',-10],['39','Jura',-10],
+ ['40','Landes',-5],['41','Loir-et-Cher',-7],['42','Loire',-10],['43','Haute-Loire',-8],['44','Loire-Atlantique',-5],['45','Loiret',-7],['46','Lot',-6],['47','Lot-et-Garonne',-5],['48','Lozère',-8],['49','Maine-et-Loire',-7],
+ ['50','Manche',-4],['51','Marne',-10],['52','Haute-Marne',-12],['53','Mayenne',-7],['54','Meurthe-et-Moselle',-15],['55','Meuse',-12],['56','Morbihan',-4],['57','Moselle',-15],['58','Nièvre',-10],['59','Nord',-9],
+ ['60','Oise',-7],['61','Orne',-7],['62','Pas-de-Calais',-9],['63','Puy-de-Dôme',-8],['64','Pyrénées-Atlantiques',-5],['65','Hautes-Pyrénées',-5],['66','Pyrénées-Orientales',-5],['67','Bas-Rhin',-15],['68','Haut-Rhin',-15],['69','Rhône',-10],
+ ['70','Haute-Saône',-10],['71','Saône-et-Loire',-10],['72','Sarthe',-7],['73','Savoie',-10],['74','Haute-Savoie',-10],['75','Paris',-5],['76','Seine-Maritime',-7],['77','Seine-et-Marne',-7],['78','Yvelines',-7],['79','Deux-Sèvres',-7],
+ ['80','Somme',-9],['81','Tarn',-5],['82','Tarn-et-Garonne',-5],['83','Var',-5],['84','Vaucluse',-6],['85','Vendée',-5],['86','Vienne',-7],['87','Haute-Vienne',-8],['88','Vosges',-15],['89','Yonne',-10],
+ ['90','Territoire de Belfort',-15],['91','Essonne',-7],['92','Hauts-de-Seine',-7],['93','Seine-Saint-Denis',-7],['94','Val-de-Marne',-7],['95',"Val-d'Oise",-7]
+];
+// Correction d'altitude (°C à ajouter) par tranche, NF P 52-612
+const ALT = [[200,0],[400,-1],[600,-2],[800,-4],[1000,-6],[1200,-7],[1400,-8],[1600,-10],[1800,-12],[2000,-14]];
+const ISO = [
+ ['Neuve RT 2012 / RE 2020 (après 2012)',0.6],
+ ['2006 à 2012 (RT 2005)',0.75],
+ ['2001 à 2005 (RT 2000)',0.85],
+ ['1989 à 2000',1.0],
+ ['1983 à 1988',1.15],
+ ['1975 à 1982',1.4],
+ ['Avant 1975, bien rénovée (combles + murs + fenêtres isolés)',1.0],
+ ['Avant 1975, en partie isolée (combles ou fenêtres refaits)',1.4],
+ ['Avant 1975, pas isolée',1.8]
+];
+const $ = id => document.getElementById(id);
+const fr = (v, d=1) => v.toLocaleString('fr-FR', { minimumFractionDigits:d, maximumFractionDigits:d });
+const store = { get(k){ try { return JSON.parse(localStorage.getItem('dimpac'))?.[k]; } catch { return undefined; } },
+  set(o){ try { localStorage.setItem('dimpac', JSON.stringify(o)); } catch {} } };
+
+$('dep').innerHTML = DEPTS.map(d => `<option value="${d[0]}">${d[0]} – ${d[1]}</option>`).join('');
+$('iso').innerHTML = ISO.map((x,i) => `<option value="${i}">${x[0]}</option>`).join('');
+const FIELDS = ['dep','alt','surf','hsp','iso','tint','emet','mod'];
+FIELDS.forEach(f => { const v = store.get(f); if (v !== undefined && v !== '') $(f).value = v; });
+if (store.get('dep') === undefined) { $('dep').value = '75'; $('iso').value = '4'; }
+let tbManual = store.get('tbManual') || false;
+if (tbManual && store.get('tb') !== undefined) $('tb').value = store.get('tb');
+
+function altCorr(alt) { for (const [max,c] of ALT) if (alt <= max) return c; return ALT[ALT.length-1][1]; }
+function tbAuto() {
+  const d = DEPTS.find(x => x[0] === $('dep').value);
+  const alt = Math.max(0, parseFloat($('alt').value) || 0);
+  return { base: d[2], corr: altCorr(alt), tb: d[2] + altCorr(alt) };
+}
+
+function render() {
+  const a = tbAuto();
+  if (!tbManual) $('tb').value = a.tb;
+  const tb = parseFloat($('tb').value);
+  $('tbHint').textContent = tbManual && tb !== a.tb
+    ? `Valeur saisie à la main (norme : ${a.tb} °C). Vide le champ pour revenir à la norme.`
+    : `Norme : ${a.base} °C pour le département${a.corr ? `, ${a.corr} °C pour l'altitude` : ''}.`;
+  const surf = parseFloat($('surf').value), hsp = parseFloat($('hsp').value), tint = parseFloat($('tint').value);
+  const G = ISO[+$('iso').value][1], regime = +$('emet').value;
+  $('modCond').textContent = `${isNaN(tb) ? '?' : tb} °C extérieur et eau à ${regime} °C`;
+  const st = {}; FIELDS.forEach(f => st[f] = $(f).value); st.tb = $('tb').value; st.tbManual = tbManual; store.set(st);
+
+  const res = $('res'), modRes = $('modRes');
+  if (!(surf > 0) || !(hsp > 0) || isNaN(tb) || isNaN(tint) || tint <= tb) {
+    res.innerHTML = '<h2>Résultat</h2><div class="sub">Entre la surface chauffée pour avoir le résultat.</div>';
+    modRes.innerHTML = ''; return;
+  }
+  const V = surf * hsp, dT = tint - tb;
+  const P = G * V * dT / 1000;            // kW
+  const lo = P * 0.8, hi = P * 1.2;
+  const conseils = [];
+  if (regime >= 65) conseils.push('Eau à 65 °C : il faut une PAC haute température.');
+  else if (regime >= 55) conseils.push('Eau à 55 °C : vérifier que le modèle tient 55 °C à ' + tb + ' °C (sinon PAC haute température).');
+  if (P > 16) conseils.push('Au-delà de 16 kW : vérifier en triphasé ou en cascade, et faire une étude pièce par pièce.');
+  if (P < 3) conseils.push('Besoin très faible : prendre le plus petit modèle de la gamme, vérifier qu\'il module bien bas.');
+  res.innerHTML = `
+    <h2>Puissance PAC nécessaire</h2>
+    <div class="big">${fr(P)} <small>kW à ${tb} °C</small></div>
+    <div class="sub">Modèle à choisir : entre <b>${fr(lo)}</b> et <b>${fr(hi)} kW</b> à ${tb} °C, eau à ${regime} °C</div>
+    <div class="lines">
+      <div><span>Volume chauffé</span><b>${fr(V,0)} m³</b></div>
+      <div><span>Coefficient G</span><b>${fr(G,2)} W/m³.K</b></div>
+      <div><span>Écart de température</span><b>${fr(dT,0)} °C</b></div>
+      <div><span>Déperditions</span><b>${fr(P*1000,0)} W</b></div>
+    </div>
+    ${conseils.length ? `<ul>${conseils.map(c => `<li>${c}</li>`).join('')}</ul>` : ''}`;
+
+  const m = parseFloat($('mod').value);
+  if (m > 0) {
+    const t = m / P * 100;
+    let cls, txt;
+    if (t < 80) { cls = 'b-ko'; txt = 'Trop petite : elle ne chauffera pas assez quand il fait froid'; }
+    else if (t > 120) { cls = 'b-warn'; txt = 'Surdimensionnée : elle va faire des cycles courts et s\'user plus vite'; }
+    else { cls = 'b-ok'; txt = 'Bon dimensionnement ✓'; }
+    const appoint = Math.max(0, P - m);
+    modRes.innerHTML = `<div class="badge ${cls}">${txt}</div>
+      <div class="hint" style="font-size:14px;color:var(--encre)">Couverture : <b>${fr(t,0)} %</b> des déperditions à ${tb} °C${appoint > 0 ? ` · appoint électrique : ${fr(appoint)} kW` : ''}</div>`;
+  } else modRes.innerHTML = '';
+}
+
+$('tb').addEventListener('input', () => { tbManual = $('tb').value !== ''; render(); });
+['dep','alt'].forEach(f => $(f).addEventListener('input', () => { if ($('tb').value === '') tbManual = false; render(); }));
+['surf','hsp','iso','tint','emet','mod'].forEach(f => $(f).addEventListener('input', render));
+['dep','iso','emet'].forEach(f => $(f).addEventListener('change', render));
+render();
+}
+</script>
+</body>
+</html>
