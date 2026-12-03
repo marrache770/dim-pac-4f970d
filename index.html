@@ -57,9 +57,13 @@
     <div class="locmsg" id="locmsg"></div>
     <div class="q">2. Surface chauffée (m²)</div>
     <input id="surf" type="number" inputmode="numeric" placeholder="100">
-    <div class="q">3. La maison</div>
+    <div class="grid2">
+      <div><div class="q">3. Hauteur plafond</div><input id="hsp" type="number" inputmode="decimal" step="0.1" value="2.5" aria-label="Hauteur sous plafond en mètres"></div>
+      <div><div class="q">4. T° voulue</div><input id="tint" type="number" inputmode="decimal" value="19"></div>
+    </div>
+    <div class="q">5. Construction de la maison</div>
     <div class="opts" id="iso"></div>
-    <div class="q">4. Le chauffage</div>
+    <div class="q">6. Le chauffage</div>
     <div class="opts two" id="emet"></div>
     <div id="rads">
       <div class="q" style="font-size:14px;font-weight:600">Combien de radiateurs ?</div>
@@ -71,18 +75,8 @@
 
   <div class="card res" id="res"></div>
 
-  <div class="card">
-    <details>
-      <summary>Réglages (si besoin)</summary>
-      <div class="grid2">
-        <div><label for="alt">Altitude (m)</label><input id="alt" type="number" inputmode="numeric" value="0"></div>
-        <div><label for="hsp">Hauteur plafond (m)</label><input id="hsp" type="number" inputmode="decimal" step="0.1" value="2.5"></div>
-        <div><label for="tint">T° voulue (°C)</label><input id="tint" type="number" inputmode="decimal" value="19"></div>
-        <div><label for="tbx">T° de base (°C)</label><input id="tbx" type="number" inputmode="decimal" placeholder="auto"></div>
-      </div>
-      <div class="note" id="calc"></div>
-    </details>
-  </div>
+  <div class="note" id="calc" style="padding:0 6px"></div>
+  <input id="alt" type="hidden" value="0"><input id="tbx" type="hidden" value="">
 </main>
 <script>
 {
@@ -113,6 +107,7 @@ const fr = (v, d = 1) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, m
 const store = { get() { try { return JSON.parse(localStorage.getItem('dimpac2')) || {}; } catch { return {}; } },
   set(o) { try { localStorage.setItem('dimpac2', JSON.stringify(o)); } catch {} } };
 const st = Object.assign({ dep: '75', iso: 2, emet: 0, nfon: 0, nacier: 0, nalu: 0, surf: '', alt: '0', hsp: '2.5', tint: '19', tbx: '' }, store.get());
+st.tbx = '';
 
 $('dep').innerHTML = DEPTS.map(d => `<option value="${d[0]}">${d[0]} – ${d[1]}</option>`).join('');
 $('iso').innerHTML = ISO.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join('');
