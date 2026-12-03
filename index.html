@@ -35,6 +35,10 @@
   details label { display:block; margin:10px 0 4px; font-size:13px; }
   details input { font-size:16px; padding:10px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .locrow { display:flex; gap:8px; }
+  .locrow select { flex:1; }
+  #loc { flex:none; width:52px; font-size:22px; border:1.5px solid var(--bord); border-radius:10px; background:var(--pale); }
+  .locmsg { font-size:13px; color:var(--gris); margin-top:5px; min-height:1em; }
   .note { font-size:12px; color:var(--gris); margin-top:10px; line-height:1.45; }
 </style>
 </head>
@@ -43,7 +47,8 @@
 <main>
   <div class="card">
     <div class="q">1. Département</div>
-    <select id="dep"></select>
+    <div class="locrow"><select id="dep"></select><button id="loc" type="button" aria-label="Me localiser">📍</button></div>
+    <div class="locmsg" id="locmsg"></div>
     <div class="q">2. Surface chauffée (m²)</div>
     <input id="surf" type="number" inputmode="numeric" placeholder="100">
     <div class="q">3. La maison</div>
@@ -127,7 +132,34 @@ function render() {
 $('iso').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.iso = +b.dataset.i; render(); } });
 $('emet').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.emet = +b.dataset.i; render(); } });
 ['dep','surf','alt','hsp','tint','tbx'].forEach(k => { $(k).addEventListener('input', () => { st[k] = $(k).value; render(); }); $(k).addEventListener('change', () => { st[k] = $(k).value; render(); }); });
+let altAuto = false;
+// Détection automatique : position → commune et département (geo.api.gouv.fr) + altitude (IGN)
+function locate() {
+  const msg = $('locmsg');
+  if (!navigator.geolocation) { msg.textContent = 'Localisation impossible sur cet appareil, choisis le département.'; return; }
+  msg.textContent = 'Localisation en cours…';
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude.toFixed(5), lon = pos.coords.longitude.toFixed(5);
+    try {
+      const r = await fetch(`https://geo.api.gouv.fr/communes?lat=${lat}&lon=${lon}&fields=nom,codeDepartement&format=json`);
+      const c = (await r.json())[0];
+      if (!c || !DEPTS.some(d => d[0] === c.codeDepartement)) { msg.textContent = 'Position hors France métropolitaine, choisis le département.'; return; }
+      st.dep = c.codeDepartement; $('dep').value = st.dep;
+      let altTxt = '';
+      try {
+        const a = await fetch(`https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${lon}&lat=${lat}&resource=ign_rge_alti_wld&zonly=true`);
+        const z = (await a.json()).elevations?.[0];
+        if (typeof z === 'number' && z > -100) { st.alt = String(Math.round(z)); $('alt').value = st.alt; altAuto = true; altTxt = `, ${st.alt} m d'altitude`; }
+      } catch {}
+      msg.textContent = `📍 ${c.nom} (${c.codeDepartement})${altTxt}`;
+      render();
+    } catch { msg.textContent = 'Pas de réseau pour trouver la commune, choisis le département.'; }
+  }, () => { msg.textContent = 'Localisation refusée, choisis le département.'; }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+}
+$('loc').addEventListener('click', locate);
+$('dep').addEventListener('change', () => { $('locmsg').textContent = ''; if (altAuto) { altAuto = false; st.alt = '0'; $('alt').value = '0'; render(); } });
 render();
+locate();
 }
 </script>
 </body>
